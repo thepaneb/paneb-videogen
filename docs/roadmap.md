@@ -10,6 +10,7 @@
 - [x] **OpenAPI** (`backend/openapi.yaml`) conferido contra o servidor; logs JSON, `/metrics` (Prometheus), `SIGTERM` limpo.
 - [x] **Repetir/variar** (`POST /jobs/:id/repeat`), seed registrada e reproduzível, imagens de entrada persistidas.
 - [x] **Aprimorador de prompt** (`POST /prompt/enhance`) com guias por provedor; botão no app.
+- [x] **Pentest externo** (3 agentes, 101 requisições, sem credenciais): 0 altas/críticas; correções de admin/headers/cache/CSP em `576f11b`.
 - [ ] Validar o aprimorador com a API real (nome do modelo, qualidade dos prompts por provedor).
 
 ## Sugeridos (evolução a considerar depois)
@@ -63,6 +64,35 @@ Itens derivados da análise dos 22 projetos locais em 2026-11-28; os modelos ent
 - [x] **ADRs + runbooks** — `docs/adr/` (0001 SSE, 0002 provider genérico, 0003 pool, 0004 rate limit, 0005 admin) e `docs/runbooks/` (túnel/backend fora, backup-restore, worker travado, rotação de tokens).
 - [x] **Fuzz/propriedade nos parsers** — `backend/test/properties.test.ts` com PRNG determinístico: links assinados (150 casos), mapping de status do provider genérico (120) e `hasImageMagic` (200), sem dependência nova.
 - [x] **Portfólio atualizado** — landing do `thepaneb.github.io/paneb-videogen` (Wan, provider genérico, SSE/admin, status/licença), OG regenerado e `llms.txt`; `check-site.cjs` verde.
+
+### Segurança e compliance (auditoria + pentest 2026-11-29)
+
+> Pentest externo com 3 agentes (101 requisições, sem credenciais): **0 altas/críticas**. Já aplicados: headers/HSTS,
+> `WWW-Authenticate`, CSP por hash, cache privado em `/files`, admin sob prefixo + `sessionStorage` e `X-Request-Id`
+> validado (`576f11b`).
+
+**Curto prazo (0–2 dias)**
+- [ ] **Admin fora do túnel público** — bloquear `/videogen/admin*` e `/videogen/metrics*` no Caddy/túnel; acesso só local/Tailscale/VPN; rotacionar `ADMIN_TOKEN`; ideal origem dedicada.
+- [ ] **SSRF no downloader** — `worker.ts` `store()`: bloquear loopback/privados/link-local/metadata (`169.254.169.254`), portas 80/443, redirects manuais/validados e DNS pinning (`undici.Agent` + `lookup`); teste sem rede.
+- [ ] **Rate limit por chave + falhas de auth** — usar hash do `X-App-Key` como chave (IP só fallback); limiter separado para 401 (ex.: 20/min/IP) + métrica/alerta `videogen_auth_failures_total`.
+- [ ] **Segredos e backups** — BitLocker/ACL/DPAPI ou secret manager; backup criptografado (age/GPG/7z AES) com restore testado; `.env` fora do backup.
+- [ ] **Pacote mínimo de compliance** — `docs/compliance/data-map.md`, `privacy-policy.md`, `terms.md`, `incident-response.md` e `/.well-known/security.txt`; listar subprocessadores (Kling, Anthropic, ngrok, Google FCM).
+
+**Médio (2–6 semanas)**
+- [ ] **Auth v2 / gestão de chaves** — tabela `api_keys` (hash, escopos, `expires_at`, `last_used_at`, `revoked_at`) + endpoints admin; OIDC para humanos e RBAC (viewer/operator) no lugar do token único.
+- [ ] **Trilha de auditoria** — append-only com hash chain: auth fail, jobs (create/cancel/delete/lock), downloads, ações admin e rotação de chaves; retenção/export e alertas.
+- [ ] **Direitos do titular (LGPD/GDPR)** — `GET /me/export` e `DELETE /me` (com regra para backups/logs); retenção por usuário.
+- [ ] **Hardening de mídia** — reencode/strip EXIF, limite de dimensões, `ffprobe` na saída e rejeitar SVG/HTML.
+- [ ] **Supply chain do container** — base por digest, `--read-only`, `--cap-drop ALL`, `no-new-privileges`, Trivy/Grype; SBOM + cosign/SLSA; `npm audit` high bloqueante.
+- [ ] **DAST + matriz de autorização** — ZAP baseline no CI + testes com 2 usuários (job/link do outro); repetir automaticamente o que o pentest manual cobriu.
+
+**Estratégico (1–2 meses)**
+- [ ] **Cripto em repouso e multi-tenant** — SQLCipher/disco cifrado, S3/R2 com SSE, Postgres com RLS e KMS.
+- [ ] **Governança de IA e conteúdo** — C2PA/watermark, rótulo "gerado por IA", política de conteúdo/deepfake, moderação, DPIA e termos de provedores; AI Act se houver usuários na UE.
+- [ ] **Programa de compliance** — ROPA, DPIA, avaliação de subprocessadores, incident response com prazos (validar jurídico), pentest periódico, revisão de acessos, Data Safety/Google Play, política de privacidade e exclusão de conta.
+- [ ] **Zero trust na borda** — Cloudflare Access/Tailscale para admin, WAF/DDoS, mTLS opcional e domínio próprio (ngrok vê o `Authorization`).
+
+> Fora de escopo por enquanto: SOC 2 completo, SIEM dedicado, IAM corporativo e criptografia caseira.
 
 ## Depende de você (precisa de chave, hardware ou SDK)
 - [ ] **Provedor Kling no padrão novo** (modelos 3.0 Turbo e 4.0): capturar uma resposta real (3 s, 720p) e salvar como
