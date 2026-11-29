@@ -14,13 +14,13 @@
 
 ## Sugeridos (evolução a considerar depois)
 
-Evoluções sugeridas na sessão atual, para implementar em ordem de valor/esforço. Itens em branco no segundo estado = implementar pela equipe.
+Evoluções sugeridas, em ordem de valor/esforço. Itens marcados = concluídos; o restante segue pendente.
 
 ### Backend/API e operação
 
-- [ ] **Pool de workers (concorrência real de jobs)** — o worker avança `advance(job)` um a um (hoje sequencial: `for (const j of listActive()) await advance(j)`); alternativa: claims/leases por job + `WORKER_CONCURRENCY`.
-- [ ] **Eventos em tempo real:** rota `GET /jobs/:id/events` (SSE): status, progresso e saída pushados ao cliente; substitui polling de 4 s do app.
-- [ ] **Provedor agregador genérico (fal / Replicate / Civitai API):** provedor configurável por ambiente (URL, auth, endpoints de criação/status, mapping de id/status/URL do vídeo); funciona sem código novo por provedor.
+- [x] **Pool de workers (concorrência real de jobs)** — `WORKER_CONCURRENCY` (padrão 2) com pool por rodada; jobs além do limite esperam o próximo tick; watchdog de 180 s mantido.
+- [x] **Eventos em tempo real:** `GET /jobs/:id/events` (SSE): estado atual + a cada mudança; encerra ao fechar a conexão (smoke real com o mock).
+- [x] **Provedor agregador genérico (fal / Replicate / Civitai API):** `providers/generic.ts` via ambiente (`GENERIC_<NOME>_*`), com mapping de id/status/URL do vídeo e `CREATE_BODY`; `docs/providers/generic.md`.
 - [x] **Control plane do worker:** `POST /admin/worker/pause|resume|run-now` + `GET /admin/worker/status` (depth, inFlight, stuck via `WORKER_STUCK_MIN`); Bearer `ADMIN_TOKEN` (404 sem ele); métrica `videogen_worker_admin_total`.
 - [x] **Rate limits por usuário:** `POST /jobs` e `POST /jobs/:id/repeat`: no máx. `RATE_JOBS_PER_MINUTE` criações/usuário/minuto (padrão 10; `0` desliga) com 429 + `Retry-After`; alerta (log) a 50% do teto; métrica `videogen_rate_limit_rejected_total`. Teto de cota montada.
 - [ ] **Medidor de custo real:** kWh/GPU do worker local via `nvidia-smi` + `GET /usage` (jobs, minutos, kWh, custo estimado por mês/usuário).
@@ -30,7 +30,7 @@ Evoluções sugeridas na sessão atual, para implementar em ordem de valor/esfor
 ### Provedores
 
 - [ ] **Veo (Google Vertex AI):** primeiro provedor nativo de alta qualidade (720p/1080p, 8 s).
-- [ ] **Kling novo padrão (3.0 Turbo/4.0):** `providers/kling-new.ts` (`POST /v1/tasks`, `GET /tasks?request_id=`); cadastrar fixtures reais; validar modelo da aprimorador.
+- [ ] **Kling novo padrão (3.0 Turbo/4.0):** `providers/kling-new.ts` (`POST /v1/tasks`, `GET /tasks?request_id=`); cadastrar fixtures reais; validar o modelo do aprimorador.
 - [ ] **Wan 2.5 + Wan 2.5-A14B:** geração com áudio (até 30 s); atenção às exigências oficiais (ex.: de 15 a 30 s de tela).
 - [ ] **WAN 2.2 5B (local):** validar carregamento e VRAM (RTX 3060 12 GB, validado na 3060 12 GB em 2026-11-21); registrar como novo provedor.
 - [ ] **WAN 5B GGUF Q4 (local):** runner dedicado via `node.cpp`; validação rigorosa de memória/velocidade antes de registrar.
@@ -38,7 +38,7 @@ Evoluções sugeridas na sessão atual, para implementar em ordem de valor/esfor
 
 ### Produto e apps
 
-- [ ] **Trilhe de edição de vídeo:** OpenCV + ffmpeg: corte, concat, overlay, upscale, compressão; UI com JobType "edição".
+- [ ] **Trilha de edição de vídeo:** OpenCV + ffmpeg: corte, concat, overlay, upscale, compressão; UI com JobType "edição".
 - [ ] **Legendas automáticas (Whisper.cpp):** transcrever saída e burnar SRT/VTT; exportar legendas.
 - [ ] **Áudio/fala (TTS):** Kokoro/Dia via API ou local: diálogo com timing em vídeo.
 - [ ] **SDKs públicos:** `@videogen/client` (npm) + `videogen` (pip); `wait(jobId)`, download por link assinado (Range OK).
@@ -49,7 +49,20 @@ Evoluções sugeridas na sessão atual, para implementar em ordem de valor/esfor
 - [ ] **Alertas de qualidade:** p95 de duração acima do esperado; queue presa > 15 min; fallback de URLs expiradas; reensaio de uploads inválidos.
 - [ ] **Timbre/branding (UI):** glassmorphism/cores por provider; tamanho/spacing tuning por device.
 - [ ] **Preview animado:** miniaturas animadas dos 2–3 frames do vídeo durante a geração.
-- [ ] **Backup automático:** dump do SQLite + compressão do `data/` (cron no Docker); restore + teste.
+
+### Qualidade, CI e operação (inspirado nos projetos locais)
+
+Itens derivados da análise dos 22 projetos locais em 2026-11-28; os modelos entre parênteses indicam de onde veio a prática.
+
+- [ ] **Backup automático com verificação** — `scripts/backup.ps1`: SQLite via `VACUUM INTO` + zip de `data/videos`/`data/inputs`, rotação (`Keep`), `-Verify` (restaura num DB scratch e compara contagens), task agendada + log de auditoria, runbook de restore (modelo: `live-persona/scripts/backup.ps1` + `install-backup-task.ps1`).
+- [ ] **CI hardening** — gitleaks (allowlist para fixtures), smoke real do Compose no CI (`up --wait` + `/healthz` + 401 sem chave + `/capabilities`), `permissions: contents: read`, `concurrency`, `persist-credentials: false`, actions pinadas por SHA; `npm audit --omit=dev` advisory (modelos: `isis-report-lib`, `base_flask`, `live-persona`).
+- [ ] **Painel web do admin (zero-build)** — página HTML/JS servida pelo backend: fila, pause/resume/run-now e stats (p50/p95/top prompts), com 3 estados por fetch e sem dependências (modelos: `live-persona/ADMIN_UX.md`, `paneb-vision`).
+- [ ] **`scripts/check-stack.ps1`** — smoke backend `:3100` → Caddy `:8090/videogen` → URL pública, com exit code; `-Fix` sobe o que caiu (evita a checagem manual do deploy por túnel).
+- [ ] **Cobertura + teste do SSE** — gate de cobertura (runner nativo ou c8) e teste HTTP do `/jobs/:id/events` (modelo: c8 do `vscode-utplsql`; gate do `base_flask`).
+- [ ] **Supply-chain** — SBOM CycloneDX (artifact), `dependency-review` em PR e CodeQL para TypeScript (modelos: `isis-report-lib`, `base_flask`).
+- [ ] **ADRs + runbooks** — `docs/adr/` (SSE vs polling, provider genérico, pool, rate limit) e `docs/runbooks/` (túnel/backend fora, restore de backup, rotação de `ADMIN_TOKEN`/`APP_KEY`) (modelo: `live-persona`).
+- [ ] **Fuzz/propriedade nos parsers** — verificação de links assinados e mapping de status do provider genérico com fast-check/randomizados e reprodutor de falha (modelo: fuzz do `isis-report-lib`).
+- [ ] **Portfólio atualizado** — página `thepaneb.github.io/paneb-videogen` (Wan, SSE, admin, provider genérico) + OG via `render-og.cjs` e IndexNow (scripts prontos no repo do site).
 
 ## Depende de você (precisa de chave, hardware ou SDK)
 - [ ] **Provedor Kling no padrão novo** (modelos 3.0 Turbo e 4.0): capturar uma resposta real (3 s, 720p) e salvar como
