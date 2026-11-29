@@ -19,6 +19,10 @@ import * as m from "./metrics.js";
 
 const sha = (s: string) => createHash("sha256").update(s).digest();
 const safeEq = (a: string, b: string) => timingSafeEqual(sha(a), sha(b));
+// CSP do painel: libera só o script inline existente (hash), sem `unsafe-inline`.
+const ADMIN_SCRIPT_HASH = createHash("sha256")
+  .update(ADMIN_PAGE.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "")
+  .digest("base64");
 const randomSeed = () => randomInt(0, 2 ** 31 - 1);
 // Corrida de idempotência: dois POSTs simultâneos passam do getByIdem e um deles viola o UNIQUE.
 const isConstraint = (e: any) => /unique constraint|SQLITE_CONSTRAINT/i.test(String(e?.message ?? e ?? ""));
@@ -99,8 +103,11 @@ export function createApp() {
   // Log de acesso + métrica. Só `req.path` (sem query: ela carrega a assinatura dos links de vídeo).
   app.use((req, res, next) => {
     const start = process.hrtime.bigint();
-    const rid = (req.header("X-Request-Id") || randomUUID()).slice(0, 64);
+    const ridHeader = req.header("X-Request-Id") ?? "";
+    const rid = /^[A-Za-z0-9._-]{1,64}$/.test(ridHeader) ? ridHeader : randomUUID();
     res.setHeader("X-Request-Id", rid);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
     res.on("finish", () => {
       const route = req.route?.path ?? "unmatched";
       m.httpRequests.inc({ method: req.method, route, status: String(res.statusCode) });
@@ -132,7 +139,10 @@ export function createApp() {
   app.get("/metrics", (req, res) => { // desabilitado sem METRICS_TOKEN
     const tok = process.env.METRICS_TOKEN;
     if (!tok) return res.status(404).json({ error: "não encontrado" });
-    if (!safeEq((req.header("authorization") ?? "").replace(/^Bearer\s+/i, ""), tok)) return res.status(401).json({ error: "não autorizado" });
+    if (!safeEq((req.header("authorization") ?? "").replace(/^Bearer\s+/i, ""), tok)) {
+      res.setHeader("WWW-Authenticate", 'Bearer realm="videogen-metrics"');
+      return res.status(401).json({ error: "não autorizado" });
+    }
     res.type("text/plain; version=0.0.4").send(m.render(countActive()));
   });
   // ---- admin (control plane + painel; Bearer ADMIN_TOKEN; 404 sem ADMIN_TOKEN, igual ao /metrics) ----
@@ -140,13 +150,18 @@ export function createApp() {
   app.get("/admin", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'");
+    res.setHeader("Content-Security-Policy",
+      `default-src 'self'; script-src 'sha256-${ADMIN_SCRIPT_HASH}'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
     res.type("html").send(ADMIN_PAGE);
   });
   const needAdmin = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const tok = process.env.ADMIN_TOKEN;
     if (!tok) return res.status(404).json({ error: "não encontrado" });
-    if (!safeEq((req.header("authorization") ?? "").replace(/^Bearer\s+/i, ""), tok)) return res.status(401).json({ error: "não autorizado" });
+    res.setHeader("Cache-Control", "no-store");
+    if (!safeEq((req.header("authorization") ?? "").replace(/^Bearer\s+/i, ""), tok)) {
+      res.setHeader("WWW-Authenticate", 'Bearer realm="videogen-admin"');
+      return res.status(401).json({ error: "não autorizado" });
+    }
     next();
   };
   const workerConcurrency = () => Math.max(1, Math.floor(Number(process.env.WORKER_CONCURRENCY ?? 2)) || 1);
@@ -209,13 +224,18 @@ export function createApp() {
       return res.status(403).json({ error: "link inválido ou expirado" });
     const file = path.resolve(FILES_DIR, name);
     if (!fs.existsSync(file)) return res.status(404).json({ error: "não encontrado" });
-    res.sendFile(file, { maxAge: "1h" });
+    // Link assinado funciona como bearer token: cache privado (não compartilhar em proxy).
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.sendFile(file, { cacheControl: false });
   });
 
   // ---- autenticação ----
   app.use((req, res, next) => {
     const user = userFor(users, req.header("X-App-Key"));
-    if (!user) return res.status(401).json({ error: "não autorizado" });
+    if (!user) {
+      res.setHeader("WWW-Authenticate", 'ApiKey realm="videogen"');
+      return res.status(401).json({ error: "não autorizado" });
+    }
     res.locals.user = user;
     next();
   });

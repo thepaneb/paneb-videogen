@@ -27,6 +27,11 @@ celular ──HTTPS──► ngrok (graceful-fragrance-extrovert.ngrok-free.dev)
 | Vigia | tarefa agendada **"VideoGen Tunnel Watch"** (a cada 5 min): `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-tunnel.ps1` | log `tunnel-watch.log`; contadores em `%TEMP%\videogen-tunnel-*.fail` | ativa (último run OK) |
 | Túnel apk (cloudflared quick) | origem `http://localhost:8080` → URL em `tunnel-apk.url.txt` | `cloudflared-apk.log/.err` | **origem fora do ar** (nada escuta `:8080`); o vigia só alerta — túnel não é o problema |
 
+O Caddy adiciona em `/videogen/*`: `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy` e
+`Permissions-Policy`; o app reforça `nosniff`/`Referrer-Policy` e serve `/files` com `Cache-Control: private`
+(link assinado funciona como bearer). O painel `/admin` usa CSP por hash e `sessionStorage`; o token não vai para
+a raiz do host.
+
 ### Como o vigia age (`scripts/watch-tunnel.ps1`)
 
 - **api (ngrok, domínio fixo):** testa a URL pública (`<url>/healthz` precisa conter `"ok":true` — o ngrok free devolve página de aviso para navegadores, por isso o teste usa UA próprio e confere o corpo). Se falhar 2× seguidas: backend `:3100` fora do ar → **só alerta**; proxy `:8090/videogen` fora mas backend ok → **reinicia o Caddy**; proxy ok mas túnel morto → **reinicia o ngrok com o mesmo `--url`** (a URL pública não muda).

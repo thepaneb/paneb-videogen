@@ -12,14 +12,23 @@ test("admin: setup + sem header e token errado viram 401", async () => {
   const { createApp } = await import("../src/app.js");
   server = createApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
-  assert.equal((await fetch(base + "/admin/worker/status")).status, 401); // sem header
+  const noAuth = await fetch(base + "/admin/worker/status"); // sem header
+  assert.equal(noAuth.status, 401);
+  assert.match(noAuth.headers.get("www-authenticate") ?? "", /^Bearer realm="videogen-admin"$/);
   assert.equal((await fetch(base + "/admin/worker/status", { headers: { Authorization: "Bearer x" } })).status, 401); // token errado
   // painel web público (sem dados): HTML servido com CSP e sem token
   const page = await fetch(base + "/admin");
   assert.equal(page.status, 200);
   assert.match(page.headers.get("content-type") ?? "", /text\/html/);
-  assert.match(page.headers.get("content-security-policy") ?? "", /default-src/);
-  assert.match(await page.text(), /VideoGen · Admin/);
+  const csp = page.headers.get("content-security-policy") ?? "";
+  assert.match(csp, /default-src/);
+  assert.match(csp, /script-src 'sha256-/);
+  assert.doesNotMatch(csp, /script-src 'unsafe-inline'/);
+  const html = await page.text();
+  assert.match(html, /VideoGen · Admin/);
+  assert.match(html, /sessionStorage/);
+  assert.match(html, /var BASE = location\.pathname/);
+  assert.doesNotMatch(html, /localStorage/);
   const s = await (await fetch(base + "/admin/worker/status", { headers: H })).json();
   assert.deepEqual([s.paused, s.depth, s.inFlight, s.stuck], [false, 0, [], []]);
 });

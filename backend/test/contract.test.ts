@@ -75,7 +75,13 @@ test("contrato: todas as rotas do Express estão no OpenAPI e vice-versa", async
 test("contrato: rotas públicas e autenticação", async () => {
   assert.equal((await call("GET", "/healthz", { headers: { "X-App-Key": "" } })).body.ok, true);
   const y = await realFetch(base + "/openapi.yaml"); assert.equal(y.status, 200); assert.equal(parse(await y.text()).openapi, "3.1.0");
-  assert.equal((await call("GET", "/capabilities", { headers: { "X-App-Key": "x" } })).status, 401);
+  const unauth = await realFetch(base + "/capabilities", { headers: { "X-App-Key": "x" } });
+  assert.equal(unauth.status, 401);
+  assert.match(unauth.headers.get("www-authenticate") ?? "", /^ApiKey realm="videogen"$/);
+  const badRid = await realFetch(base + "/healthz", { headers: { "X-Request-Id": "bad id" } });
+  assert.notEqual(badRid.headers.get("x-request-id"), "bad id");
+  const goodRid = await realFetch(base + "/healthz", { headers: { "X-Request-Id": "req_123-abc" } });
+  assert.equal(goodRid.headers.get("x-request-id"), "req_123-abc");
   const caps = (await call("GET", "/capabilities")).body;
   assert.equal(caps.promptEnhance, true);
   assert.equal(caps.providers.find((p: any) => p.name === "mock").features.seed, true);

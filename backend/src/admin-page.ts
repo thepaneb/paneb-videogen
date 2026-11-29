@@ -51,7 +51,7 @@ export const ADMIN_PAGE = `<!doctype html>
       <input id="token" type="password" placeholder="ADMIN_TOKEN (Bearer)" autocomplete="off">
       <button id="save" class="primary">Conectar</button>
       <button id="clear">Esquecer</button>
-      <span class="muted">O token fica só neste navegador (localStorage).</span>
+      <span class="muted">O token fica só nesta aba (sessionStorage) e não vai para a raiz do host.</span>
     </div>
     <div id="banner" class="banner" hidden></div>
   </section>
@@ -100,7 +100,9 @@ export const ADMIN_PAGE = `<!doctype html>
 (function(){
   "use strict";
   var KEY = "videogenAdminToken";
-  var token = localStorage.getItem(KEY) || "";
+  // Base do app (ex.: "/videogen" quando servido atrás do Caddy); "" no acesso direto.
+  var BASE = location.pathname.replace(/\/admin\/?$/, "");
+  var token = sessionStorage.getItem(KEY) || "";
   function $(id){ return document.getElementById(id); }
 
   function fmtSec(s){ if (s == null) return "—"; if (s < 90) return Math.round(s) + " s"; var m = s / 60; return (m < 90 ? m.toFixed(1) + " min" : (m / 60).toFixed(1) + " h"); }
@@ -134,13 +136,13 @@ export const ADMIN_PAGE = `<!doctype html>
 
   function loadStatus(){
     if (!token) { $("statusMsg").textContent = "conecte com o ADMIN_TOKEN para ver a fila."; return; }
-    api("/admin/worker/status").then(renderStatus).catch(function(e){ $("statusMsg").textContent = e.message; });
+    api(BASE + "/admin/worker/status").then(renderStatus).catch(function(e){ $("statusMsg").textContent = e.message; });
   }
 
   function loadStats(){
     if (!token) return;
     $("statsMsg").textContent = "carregando…";
-    api("/admin/stats?days=" + encodeURIComponent($("days").value)).then(function(s){
+    api(BASE + "/admin/stats?days=" + encodeURIComponent($("days").value)).then(function(s){
       var tbody = $("statsTable").querySelector("tbody");
       tbody.innerHTML = "";
       $("statsTable").hidden = s.providers.length === 0;
@@ -162,14 +164,14 @@ export const ADMIN_PAGE = `<!doctype html>
   function action(name){
     if (!token) { setBanner("Conecte primeiro."); return; }
     setBanner("");
-    api("/admin/worker/" + name, { method: "POST" }).then(function(s){
+    api(BASE + "/admin/worker/" + name, { method: "POST" }).then(function(s){
       renderStatus(s);
       if (name === "run-now") setTimeout(loadStatus, 400);
     }).catch(function(e){ setBanner(e.message); });
   }
 
-  $("save").onclick = function(){ var v = $("token").value.trim(); if (!v) { setBanner("Informe o token."); return; } token = v; localStorage.setItem(KEY, v); authBadge(); setBanner(""); loadStatus(); loadStats(); };
-  $("clear").onclick = function(){ token = ""; localStorage.removeItem(KEY); authBadge(); setBanner(""); $("statusMsg").textContent = "—"; $("token").value = ""; };
+  $("save").onclick = function(){ var v = $("token").value.trim(); if (!v) { setBanner("Informe o token."); return; } token = v; sessionStorage.setItem(KEY, v); authBadge(); setBanner(""); loadStatus(); loadStats(); };
+  $("clear").onclick = function(){ token = ""; sessionStorage.removeItem(KEY); authBadge(); setBanner(""); $("statusMsg").textContent = "—"; $("token").value = ""; };
   $("pause").onclick = function(){ action("pause"); };
   $("resume").onclick = function(){ action("resume"); };
   $("runnow").onclick = function(){ action("run-now"); };
