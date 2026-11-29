@@ -36,6 +36,25 @@ test("rate: POST /jobs limita 2/min/usuário; 429 + Retry-After; outros usuário
   } finally { await closeServer(server); }
 });
 
+test("rate: limite global por IP (RATE_REQUESTS_PER_MINUTE) devolve 429 + Retry-After", async () => {
+  process.env.RATE_REQUESTS_PER_MINUTE = "3";
+  const { createApp } = await import("../src/app.js");
+  const app = createApp();
+  const s: any = app.listen(0);
+  const b = `http://127.0.0.1:${s.address().port}`;
+  try {
+    for (let i = 0; i < 3; i++) assert.equal((await fetch(b + "/healthz")).status, 200);
+    const r = await fetch(b + "/healthz");
+    assert.equal(r.status, 429);
+    assert.ok(Number(r.headers.get("retry-after")) >= 0);
+    assert.match(await r.text(), /muitas requisições/);
+  } finally {
+    delete process.env.RATE_REQUESTS_PER_MINUTE;
+    s.close(); s.closeIdleConnections();
+    await new Promise((res) => s.once("close", res));
+  }
+});
+
 test("rate: RATE_JOBS_PER_MINUTE=0 desliga o limite", async () => {
   process.env.RATE_JOBS_PER_MINUTE = "0";
   const { createApp } = await import("../src/app.js");

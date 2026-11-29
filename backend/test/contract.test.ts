@@ -51,7 +51,7 @@ test("contrato: setup", async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   // intercepta só a API da Anthropic; o resto passa para o fetch real
   globalThis.fetch = (async (url: any, init: any) => {
-    if (String(url).startsWith("https://api.anthropic.com")) {
+    if (new URL(String(url)).origin === "https://api.anthropic.com") {
       anthropicCalls.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) });
       return new Response(JSON.stringify({ content: [{ type: "text", text: "\"A calm lake at dawn, mist drifting.\"" }] }), { status: 200 });
     }

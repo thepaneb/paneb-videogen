@@ -1,4 +1,5 @@
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import multer from "multer";
 import fs from "node:fs";
 import path from "node:path";
@@ -53,6 +54,7 @@ export function createApp() {
   const MAX_VARIATIONS = Math.floor(numEnv("MAX_VARIATIONS", 4, 1));
   const ENHANCE_LIMIT = numEnv("ENHANCE_DAILY_LIMIT", 100, 1);        // por usuário/dia, em memória
   const RATE_PER_MINUTE = numEnv("RATE_JOBS_PER_MINUTE", 10, 0);      // criações de jobs por usuário/minuto; 0 desliga
+  const REQ_PER_MINUTE = numEnv("RATE_REQUESTS_PER_MINUTE", 300, 0);   // requisições globais por IP/minuto; 0 desliga
   const FILES_SECRET = process.env.FILES_SECRET ||
     createHash("sha256").update("files:" + (process.env.APP_KEYS ?? "") + (process.env.APP_KEY ?? "")).digest("hex");
   const FILES_TTL_MS = numEnv("FILES_TTL_MIN", 1440, 1) * 60_000;
@@ -108,6 +110,19 @@ export function createApp() {
     });
     next();
   });
+
+  // Limite global por IP: protege /files (disco), /openapi.yaml, SSE e rotas de DB.
+  // A criação de jobs continua com o limite mais restrito por usuário (RATE_JOBS_PER_MINUTE).
+  if (REQ_PER_MINUTE > 0) app.use(rateLimit({
+    windowMs: 60_000,
+    limit: REQ_PER_MINUTE,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      m.rateLimitRejected.inc({ route: "global" });
+      res.status(429).json({ error: "muitas requisições (limite global por minuto)" });
+    },
+  }));
 
   // ---- rotas sem X-App-Key ----
   app.get("/healthz", (_req, res) => res.json({ ok: true }));

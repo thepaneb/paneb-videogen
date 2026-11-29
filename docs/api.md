@@ -23,6 +23,8 @@ usuário e só enxerga os próprios jobs, os de outros respondem `404`). Sem cha
 
 ## Limites de taxa
 
+- **Todas as rotas**: no máximo `RATE_REQUESTS_PER_MINUTE` requisições por IP por minuto (padrão `300`; `0` desliga).
+  Cobre `/files`, `/openapi.yaml`, SSE e rotas de banco; exceder → **429** com `Retry-After`.
 - **`POST /jobs`** e **`POST /jobs/:id/repeat`**: no máximo `RATE_JOBS_PER_MINUTE` criações por usuário por minuto
   (padrão `10`; `0` desliga). Exceder o limite → **429** com cabeçalho `Retry-After` (segundos até tentar de novo).
 - Junto com o teto diário (`DAILY_LIMIT`, existente). `GET`, `DELETE`, `POST /jobs/:id/cancel`, `lock` e `unlock`
