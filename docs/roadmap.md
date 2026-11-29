@@ -60,9 +60,9 @@ Itens derivados da análise dos 22 projetos locais em 2026-11-28; os modelos ent
 - [x] **`scripts/check-stack.ps1`** — backend `:3100` → Caddy `:8090/videogen` → URL pública, com exit code; `-Fix` sobe o que caiu.
 - [x] **Cobertura + teste do SSE** — `npm run test:coverage` com gates 80/70/80 (linhas/branches/funções; atual 88,7/78,3/89,4) e `backend/test/sse.test.ts` cobrindo evento inicial + 404.
 - [x] **Supply-chain** — SBOM CycloneDX (artifact), `dependency-review` em PR e CodeQL (JS/TS + Actions) (modelos: `isis-report-lib`, `base_flask`).
-- [ ] **ADRs + runbooks** — `docs/adr/` (SSE vs polling, provider genérico, pool, rate limit) e `docs/runbooks/` (túnel/backend fora, restore de backup, rotação de `ADMIN_TOKEN`/`APP_KEY`) (modelo: `live-persona`).
-- [ ] **Fuzz/propriedade nos parsers** — verificação de links assinados e mapping de status do provider genérico com fast-check/randomizados e reprodutor de falha (modelo: fuzz do `isis-report-lib`).
-- [ ] **Portfólio atualizado** — página `thepaneb.github.io/paneb-videogen` (Wan, SSE, admin, provider genérico) + OG via `render-og.cjs` e IndexNow (scripts prontos no repo do site).
+- [x] **ADRs + runbooks** — `docs/adr/` (0001 SSE, 0002 provider genérico, 0003 pool, 0004 rate limit, 0005 admin) e `docs/runbooks/` (túnel/backend fora, backup-restore, worker travado, rotação de tokens).
+- [x] **Fuzz/propriedade nos parsers** — `backend/test/properties.test.ts` com PRNG determinístico: links assinados (150 casos), mapping de status do provider genérico (120) e `hasImageMagic` (200), sem dependência nova.
+- [x] **Portfólio atualizado** — landing do `thepaneb.github.io/paneb-videogen` (Wan, provider genérico, SSE/admin, status/licença), OG regenerado e `llms.txt`; `check-site.cjs` verde.
 
 ## Depende de você (precisa de chave, hardware ou SDK)
 - [ ] **Provedor Kling no padrão novo** (modelos 3.0 Turbo e 4.0): capturar uma resposta real (3 s, 720p) e salvar como

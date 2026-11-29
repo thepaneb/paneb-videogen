@@ -52,7 +52,7 @@ AGENTS.md   instruções para agentes de código (e boas regras para humanos)
 - [Padrões: índice](docs/padroes/00-indice.md) · [Arquitetura](docs/padroes/01-arquitetura.md) · [Engenharia de backend](docs/padroes/02-engenharia-backend.md) · [Segurança](docs/padroes/03-seguranca.md) · [Design Android](docs/padroes/04-design-android.md) · [Layout](docs/padroes/05-layout.md)
 - [Arquitetura](docs/architecture.md) · [Modelo de dados](docs/data-model.md) · [Referência da API](docs/api.md) ([OpenAPI](backend/openapi.yaml))
 - [Guias dos provedores](docs/providers/README.md) · [Como adicionar um provedor](docs/adding-a-provider.md)
-- [Roadmap](docs/roadmap.md) · [Contribuindo](CONTRIBUTING.md) · [Segurança](SECURITY.md)
+- [Roadmap](docs/roadmap.md) · [Runbooks](docs/runbooks/) · [ADRs](docs/adr/) · [Contribuindo](CONTRIBUTING.md) · [Segurança](SECURITY.md)
 
 ## Estado do projeto
 
