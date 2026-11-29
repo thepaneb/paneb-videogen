@@ -14,6 +14,12 @@ test("admin: setup + sem header e token errado viram 401", async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   assert.equal((await fetch(base + "/admin/worker/status")).status, 401); // sem header
   assert.equal((await fetch(base + "/admin/worker/status", { headers: { Authorization: "Bearer x" } })).status, 401); // token errado
+  // painel web público (sem dados): HTML servido com CSP e sem token
+  const page = await fetch(base + "/admin");
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-type") ?? "", /text\/html/);
+  assert.match(page.headers.get("content-security-policy") ?? "", /default-src/);
+  assert.match(await page.text(), /VideoGen · Admin/);
   const s = await (await fetch(base + "/admin/worker/status", { headers: H })).json();
   assert.deepEqual([s.paused, s.depth, s.inFlight, s.stuck], [false, 0, [], []]);
 });

@@ -54,12 +54,12 @@ Evoluções sugeridas, em ordem de valor/esforço. Itens marcados = concluídos;
 
 Itens derivados da análise dos 22 projetos locais em 2026-11-28; os modelos entre parênteses indicam de onde veio a prática.
 
-- [ ] **Backup automático com verificação** — `scripts/backup.ps1`: SQLite via `VACUUM INTO` + zip de `data/videos`/`data/inputs`, rotação (`Keep`), `-Verify` (restaura num DB scratch e compara contagens), task agendada + log de auditoria, runbook de restore (modelo: `live-persona/scripts/backup.ps1` + `install-backup-task.ps1`).
-- [ ] **CI hardening** — gitleaks (allowlist para fixtures), smoke real do Compose no CI (`up --wait` + `/healthz` + 401 sem chave + `/capabilities`), `permissions: contents: read`, `concurrency`, `persist-credentials: false`, actions pinadas por SHA; `npm audit --omit=dev` advisory (modelos: `isis-report-lib`, `base_flask`, `live-persona`).
-- [ ] **Painel web do admin (zero-build)** — página HTML/JS servida pelo backend: fila, pause/resume/run-now e stats (p50/p95/top prompts), com 3 estados por fetch e sem dependências (modelos: `live-persona/ADMIN_UX.md`, `paneb-vision`).
-- [ ] **`scripts/check-stack.ps1`** — smoke backend `:3100` → Caddy `:8090/videogen` → URL pública, com exit code; `-Fix` sobe o que caiu (evita a checagem manual do deploy por túnel).
-- [ ] **Cobertura + teste do SSE** — gate de cobertura (runner nativo ou c8) e teste HTTP do `/jobs/:id/events` (modelo: c8 do `vscode-utplsql`; gate do `base_flask`).
-- [ ] **Supply-chain** — SBOM CycloneDX (artifact), `dependency-review` em PR e CodeQL para TypeScript (modelos: `isis-report-lib`, `base_flask`).
+- [x] **Backup automático com verificação** — `backend/scripts/backup.ts`: SQLite via `VACUUM INTO` + inputs/vídeos, rotação (`--keep`), `--verify` (integridade + contagens contra o vivo), `scripts/install-backup-task.ps1` (diário + verify semanal) e [`docs/runbooks/backup-restore.md`](runbooks/backup-restore.md).
+- [x] **CI hardening** — gitleaks (`.gitleaks.toml` com allowlist de fixtures), smoke real do Compose no CI (`up --wait` + `/healthz` + 401 + `/capabilities`), `permissions: contents: read`, `concurrency`, `persist-credentials: false`, actions pinadas por SHA; `npm audit --omit=dev` advisory.
+- [x] **Painel web do admin (zero-build)** — `GET /admin` (HTML/JS inline, sem dependências): fila, pause/resume/run-now e stats (p50/p95/top prompts), token no `localStorage`, CSP própria.
+- [x] **`scripts/check-stack.ps1`** — backend `:3100` → Caddy `:8090/videogen` → URL pública, com exit code; `-Fix` sobe o que caiu.
+- [x] **Cobertura + teste do SSE** — `npm run test:coverage` com gates 80/70/80 (linhas/branches/funções; atual 88,7/78,3/89,4) e `backend/test/sse.test.ts` cobrindo evento inicial + 404.
+- [x] **Supply-chain** — SBOM CycloneDX (artifact), `dependency-review` em PR e CodeQL (JS/TS + Actions) (modelos: `isis-report-lib`, `base_flask`).
 - [ ] **ADRs + runbooks** — `docs/adr/` (SSE vs polling, provider genérico, pool, rate limit) e `docs/runbooks/` (túnel/backend fora, restore de backup, rotação de `ADMIN_TOKEN`/`APP_KEY`) (modelo: `live-persona`).
 - [ ] **Fuzz/propriedade nos parsers** — verificação de links assinados e mapping de status do provider genérico com fast-check/randomizados e reprodutor de falha (modelo: fuzz do `isis-report-lib`).
 - [ ] **Portfólio atualizado** — página `thepaneb.github.io/paneb-videogen` (Wan, SSE, admin, provider genérico) + OG via `render-og.cjs` e IndexNow (scripts prontos no repo do site).

@@ -221,6 +221,12 @@ paths:
         "200": { description: Texto no formato Prometheus, content: { text/plain: { schema: { type: string } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /admin:
+    get:
+      summary: Painel web do admin (HTML sem build; os dados vêm de /admin/* com Bearer ADMIN_TOKEN)
+      security: []
+      responses:
+        "200": { description: HTML do painel, content: { text/html: { schema: { type: string } } } }
   /admin/worker/status:
     get:
       summary: Estado da fila do worker (pausa, profundidade, em voo, travados)

@@ -11,6 +11,7 @@ import { enhanceConfig, enhancePrompt } from "./enhance.js";
 import { pushAvailable } from "./push.js";
 import { GenParams, Job, StoredParams, TERMINAL, VideoProvider } from "./model.js";
 import { runWorkerNow, setWorkerPaused, workerStatus } from "./worker.js";
+import { ADMIN_PAGE } from "./admin-page.js";
 import { defaultProvider, registry } from "./providers/index.js";
 import { log } from "./log.js";
 import * as m from "./metrics.js";
@@ -118,6 +119,13 @@ export function createApp() {
     res.type("text/plain; version=0.0.4").send(m.render(countActive()));
   });
   // ---- admin (control plane + painel; Bearer ADMIN_TOKEN; 404 sem ADMIN_TOKEN, igual ao /metrics) ----
+  // Painel web: página estática sem dados (o token é digitado e fica no navegador).
+  app.get("/admin", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'");
+    res.type("html").send(ADMIN_PAGE);
+  });
   const needAdmin = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const tok = process.env.ADMIN_TOKEN;
     if (!tok) return res.status(404).json({ error: "não encontrado" });

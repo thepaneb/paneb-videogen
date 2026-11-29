@@ -9,6 +9,8 @@
     "start": "tsx src/server.ts",
     "check": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
+    "test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-functions=80 test/*.test.ts",
+    "backup": "tsx scripts/backup.ts",
     "comfy:inspect": "tsx scripts/comfy-inspect.ts"
   },
   "dependencies": {

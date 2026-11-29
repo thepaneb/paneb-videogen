@@ -1,0 +1,17 @@
+# Gitleaks do paneb-videogen: regras padrão + allowlist só para fixtures de teste
+# (chaves/tokens falsos e URL efêmera de túnel). Qualquer segredo real continua bloqueando.
+# Uso: `gitleaks detect` (histórico) e `gitleaks protect --staged`.
+title = "paneb-videogen"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "fixtures de teste sem segredo real e URLs efêmeras de túnel"
+paths = [
+  '''backend/test/.*''',
+]
+regexes = [
+  '''[a-z0-9-]+\.trycloudflare\.com''',
+  '''[a-z0-9-]+\.ngrok-free\.dev''',
+]

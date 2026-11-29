@@ -35,6 +35,8 @@ usuário e só enxerga os próprios jobs, os de outros respondem `404`). Sem cha
 
 Rotas `GET /admin/worker/status`, `POST /admin/worker/pause|resume|run-now` e `GET /admin/stats` exigem
 `Authorization: Bearer <ADMIN_TOKEN>`; sem `ADMIN_TOKEN` no ambiente respondem **404** (mesmo padrão do `/metrics`).
+O **painel web** fica em `GET /admin` (HTML sem build, público — o token é digitado no navegador e guardado no
+`localStorage`); ele consome as rotas acima.
 
 - `GET /admin/worker/status` → `{ paused, depth, inFlight[], stuck[] }`: profundidade da fila (jobs ativos),
   ids sendo avançados na rodada atual e travados (`stuckSec` sem `updatedAt` há mais de `WORKER_STUCK_MIN`, padrão 10).

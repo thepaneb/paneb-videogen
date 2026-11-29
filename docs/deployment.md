@@ -59,10 +59,20 @@ ngrok http 8090 --url=graceful-fragrance-extrovert.ngrok-free.dev
 ### Checagem ponta a ponta
 
 ```powershell
+./scripts/check-stack.ps1          # backend -> Caddy -> público; exit 1 se alguma camada falhar
+./scripts/check-stack.ps1 -Fix     # sobe o que estiver caído (backend, Caddy ou ngrok) e checa
+```
+
+Ou manualmente:
+
+```powershell
 curl.exe -s http://127.0.0.1:3100/healthz                                        # backend direto
 curl.exe -s http://127.0.0.1:8090/videogen/healthz                              # via Caddy (strip /videogen)
 curl.exe -s https://graceful-fragrance-extrovert.ngrok-free.dev/videogen/healthz # via túnel (celular usa esta)
 ```
+
+Painel do admin (com `ADMIN_TOKEN` no `.env`): `http://127.0.0.1:3100/admin` — fila, pause/resume/run-now e
+estatísticas por provedor.
 
 ### Produção (não usada aqui)
 

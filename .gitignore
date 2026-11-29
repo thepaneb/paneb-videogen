@@ -6,6 +6,7 @@
 *.keystore
 *.jks
 backend/data/
+backups/
 backend/data2/
 local.properties
 # Node
