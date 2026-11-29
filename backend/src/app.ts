@@ -113,9 +113,11 @@ export function createApp() {
 
   // Limite global por IP: protege /files (disco), /openapi.yaml, SSE e rotas de DB.
   // A criação de jobs continua com o limite mais restrito por usuário (RATE_JOBS_PER_MINUTE).
-  if (REQ_PER_MINUTE > 0) app.use(rateLimit({
+  // O middleware existe sempre (o CodeQL exige a guarda); `RATE_REQUESTS_PER_MINUTE=0` usa skip.
+  app.use(rateLimit({
     windowMs: 60_000,
-    limit: REQ_PER_MINUTE,
+    limit: Math.max(1, REQ_PER_MINUTE),
+    skip: () => REQ_PER_MINUTE === 0,
     standardHeaders: "draft-7",
     legacyHeaders: false,
     handler: (_req, res) => {

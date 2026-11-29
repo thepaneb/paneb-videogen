@@ -55,6 +55,21 @@ test("rate: limite global por IP (RATE_REQUESTS_PER_MINUTE) devolve 429 + Retry-
   }
 });
 
+test("rate: RATE_REQUESTS_PER_MINUTE=0 desliga o limite global", async () => {
+  process.env.RATE_REQUESTS_PER_MINUTE = "0";
+  const { createApp } = await import("../src/app.js");
+  const app = createApp();
+  const s: any = app.listen(0);
+  const b = `http://127.0.0.1:${s.address().port}`;
+  try {
+    for (let i = 0; i < 5; i++) assert.equal((await fetch(b + "/healthz")).status, 200);
+  } finally {
+    delete process.env.RATE_REQUESTS_PER_MINUTE;
+    s.close(); s.closeIdleConnections();
+    await new Promise((res) => s.once("close", res));
+  }
+});
+
 test("rate: RATE_JOBS_PER_MINUTE=0 desliga o limite", async () => {
   process.env.RATE_JOBS_PER_MINUTE = "0";
   const { createApp } = await import("../src/app.js");
