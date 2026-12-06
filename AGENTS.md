@@ -84,3 +84,11 @@ gradle -p android :app:assembleDebug
 
 `npm run check` e `npm test` passam · docs afetadas atualizadas · nenhum segredo no diff · mudança de API/modelo
 refletida em `docs/` e no Android · limitações não verificadas declaradas no PR.
+
+<!-- paneb-editorial:begin -->
+## Editorial, brand and publications
+
+The public narrative of this project is owned by [`paneb-editorial`](https://github.com/thepaneb/paneb-editorial). See [`EDITORIAL.md`](EDITORIAL.md) for the approved positioning, canonical links and the stop rule.
+
+Do not create or edit landing pages, social posts, press kits, OG images or publication automation here. Technical docs and code remain owned by this project.
+<!-- paneb-editorial:end -->
