@@ -13,7 +13,7 @@ celular ──HTTPS──► ngrok (graceful-fragrance-extrovert.ngrok-free.dev)
                         ▼ :8090 (só loopback)
                    ┌── Caddy (Caddyfile.tunel) ──┐
                    │ /videogen/* → :3100         │  (strip do prefixo; a API continua vendo /jobs, /capabilities, /files…)
-                   │ resto       → :3000         │  (live-persona, repasse transparente, outro repositório)
+                   │ resto       → :3000         │  (outro app local, repasse transparente)
                    └─────────────────────────────┘
 ```
 
@@ -22,7 +22,6 @@ celular ──HTTPS──► ngrok (graceful-fragrance-extrovert.ngrok-free.dev)
 | Backend VideoGen | `node --import tsx src/server.ts` (pasta `backend/`) | `:3100` (override `PORT=3100`; o `.env` mantém `PORT=3000`) | no ar (`/healthz` 200; default `comfyui`) |
 | Caddy | `D:\tools\caddy.exe run --config Caddyfile.tunel` | `:8090` + admin `:2019` | no ar |
 | ngrok | `ngrok http 8090 --url=graceful-fragrance-extrovert.ngrok-free.dev` | URL fixa em `tunnel-api.url.txt` | no ar |
-| live-persona | outro app/repositório | `:3000` | no ar |
 | ComfyUI local | `COMFY_URL=http://127.0.0.1:8188` | `:8188` | no ar |
 | Vigia | tarefa agendada **"VideoGen Tunnel Watch"** (a cada 5 min): `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-tunnel.ps1` | log `tunnel-watch.log`; contadores em `%TEMP%\videogen-tunnel-*.fail` | ativa (último run OK) |
 | Túnel apk (cloudflared quick) | origem `http://localhost:8080` → URL em `tunnel-apk.url.txt` | `cloudflared-apk.log/.err` | **origem fora do ar** (nada escuta `:8080`); o vigia só alerta — túnel não é o problema |

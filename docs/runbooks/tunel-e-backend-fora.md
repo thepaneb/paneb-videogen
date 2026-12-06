@@ -48,7 +48,7 @@ ngrok http 8090 --url=graceful-fragrance-extrovert.ngrok-free.dev
 
 | Camada | Teste | Se falhar |
 |---|---|---|
-| backend | `curl http://127.0.0.1:3100/healthz` | ver `backend/server-3100.err` e `.log`; porta 3000 é do live-persona, não use |
+| backend | `curl http://127.0.0.1:3100/healthz` | ver `backend/server-3100.err` e `.log`; porta 3000 é de outro app local, não use |
 | Caddy | `curl http://127.0.0.1:8090/videogen/healthz` | conferir `curl http://127.0.0.1:2019/config/`; reiniciar com `Caddyfile.tunel` |
 | ngrok | `curl https://<dominio>/videogen/healthz` | processo `ngrok` vivo? mesmo `--url`? sem túnel extra no plano free |
 | público | URL do arquivo `tunnel-api.url.txt` | se o domínio mudou, atualizar o arquivo e o app (`Ajustes`) |
