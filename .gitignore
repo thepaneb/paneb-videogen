@@ -26,3 +26,7 @@ Thumbs.db
 
 tunnel-*.url.txt
 tunnel-watch.log
+
+# Jev review outputs
+/jev-review.md
+/jev-review.json

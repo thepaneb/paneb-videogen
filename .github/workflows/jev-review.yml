@@ -1,0 +1,167 @@
+name: Jev Review (advisory)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Packs/profile do Jev
+        type: choice
+        default: strict
+        options: [strict, security, core, docs, quality, all]
+      base:
+        description: "Ref base do diff (ex.: HEAD^, origin/main)"
+        required: false
+        default: HEAD^
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'supply-chain/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: jev-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROFILE: ${{ github.event_name == 'pull_request' && 'strict' || github.event.inputs.profile || 'strict' }}
+
+jobs:
+  review:
+    # Drafts são revisados no ready_for_review; forks/dependabot não recebem secrets.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.draft == false &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+
+      - name: Conferir secret
+        id: key
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          if [ -z "${OPENCODE_API_KEY:-}" ]; then
+            echo "::warning::OPENCODE_API_KEY não configurada; review advisory será pulado."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Montar diff
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.inputs.base }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            BASE="$BASE_SHA"
+            HEAD="$HEAD_SHA"
+          else
+            BASE="${BASE_REF:-HEAD^}"
+            HEAD="HEAD"
+          fi
+          git diff --no-ext-diff --unified=3 "$BASE...$HEAD" > "$RUNNER_TEMP/jev.diff"
+          if [ -s "$RUNNER_TEMP/jev.diff" ]; then
+            echo "empty=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Diff vazio; nada para revisar."
+            echo "empty=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Jev packs (advisory, não-gate)
+        if: steps.key.outputs.present == 'true' && steps.diff.outputs.empty == 'false'
+        continue-on-error: true
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          node scripts/jev-packs.cjs \
+            --execute \
+            --profile "$PROFILE" \
+            --repo . \
+            --diff-file "$RUNNER_TEMP/jev.diff" \
+            --format markdown \
+            --output jev-review.md \
+            --json-output jev-review.json
+
+      - name: Publicar resumo
+        if: always() && hashFiles('jev-review.md') != ''
+        run: cat jev-review.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar artifact
+        if: always() && hashFiles('jev-review.md') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: jev-review-${{ github.run_id }}
+          path: |
+            jev-review.md
+            jev-review.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Comentar no PR (sticky, silencioso em approve)
+        if: >-
+          always() &&
+          github.event_name == 'pull_request' &&
+          steps.key.outputs.present == 'true' &&
+          steps.diff.outputs.empty == 'false' &&
+          hashFiles('jev-review.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          verdict=$(jq -r '.overall.verdict // "unknown"' jev-review.json)
+          severity=$(jq -r '.overall.severity // empty' jev-review.json)
+          models=$(jq -r '.models // [] | join(" -> ")' jev-review.json)
+          profile=$(jq -r '.profile // "unknown"' jev-review.json)
+          findings=$(jq -r '.overall.findings[]? | "- **\(.label)** — \(.hint)"' jev-review.json)
+          existing=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select((.body // "") | startswith("<!-- jev-review -->")) | .id' | head -n 1)
+          if [ "$verdict" = "approve" ] && [ -z "$existing" ]; then
+            echo "Approve sem achado e sem comentário anterior; silencioso."
+            exit 0
+          fi
+          severity_text="${severity:-n/a}/4"
+          body="$RUNNER_TEMP/jev-comment.md"
+          {
+            echo '<!-- jev-review -->'
+            echo "**Jev review:** \`$verdict\` · **Severity (p90):** $severity_text · **Model:** \`$models\` · **Profile:** \`$profile\`"
+            echo
+            if [ -n "$findings" ]; then
+              echo '**Findings:**'
+              echo "$findings"
+            else
+              echo '_Nenhum limiar atingido._'
+            fi
+            echo
+            echo "Relatório completo: [workflow run]($RUN_URL) · artifact \`jev-review-$PR_NUMBER\`."
+            echo
+            echo '_Advisory e probabilístico; não substitui revisão humana. Não é required check._'
+          } > "$body"
+          jq -n --rawfile body "$body" '{body: $body}' > "$RUNNER_TEMP/jev-comment.json"
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" --input "$RUNNER_TEMP/jev-comment.json" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" --input "$RUNNER_TEMP/jev-comment.json" > /dev/null
+          fi
